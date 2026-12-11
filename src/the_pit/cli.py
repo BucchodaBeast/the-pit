@@ -8,6 +8,7 @@ from pathlib import Path
 from the_pit.engine import PitEngine
 from the_pit.ledger import PitLedger
 from the_pit.router import ModelRouter
+from the_pit.server import serve_pit
 
 
 def run_demo(ticks: int, seed: int, db_path: str, live: bool) -> None:
@@ -55,9 +56,26 @@ def main() -> None:
     demo_p.add_argument("--db", type=str, default="the_pit_demo.db", help="SQLite DB path")
     demo_p.add_argument("--live", action="store_true", help="Use live API keys from env when set")
 
+    serve_p = sub.add_parser("serve", help="Run the HTTP floor server & background ticker")
+    serve_p.add_argument("--host", type=str, default="0.0.0.0", help="Bind host")
+    serve_p.add_argument("--port", type=int, default=None, help="Bind port (defaults to $PORT or 8000)")
+    serve_p.add_argument("--interval", type=int, default=60, help="Seconds between background ticks")
+    serve_p.add_argument("--seed", type=int, default=42, help="Random seed")
+    serve_p.add_argument("--db", type=str, default="the_pit_live.db", help="SQLite DB path")
+    serve_p.add_argument("--live", action="store_true", help="Use live API keys from env when set")
+
     args = parser.parse_args()
     if args.command == "demo":
         run_demo(ticks=args.ticks, seed=args.seed, db_path=args.db, live=args.live)
+    elif args.command == "serve":
+        serve_pit(
+            host=args.host,
+            port=args.port,
+            interval_seconds=args.interval,
+            seed=args.seed,
+            db_path=args.db,
+            live=args.live,
+        )
 
 
 if __name__ == "__main__":

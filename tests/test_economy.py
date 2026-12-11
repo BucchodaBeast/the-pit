@@ -91,6 +91,26 @@ class TestPitEconomy(unittest.TestCase):
         self.assertGreater(report.alive_count, 0)
         self.assertGreater(len(self.ledger.load_cards()), 0)
 
+    def test_http_server_health_and_tick(self) -> None:
+        import json
+        from the_pit.server import create_app_state, dispatch_request
+
+        state = create_app_state(db_path=str(Path(self.tmpdir.name) / "srv.db"), seed=42)
+        try:
+            code, _, body = dispatch_request("GET", "/health", state)
+            self.assertEqual(code, 200)
+            self.assertEqual(json.loads(body.decode("utf-8"))["status"], "ok")
+
+            code, _, body = dispatch_request("POST", "/tick", state)
+            self.assertEqual(code, 200)
+            self.assertEqual(json.loads(body.decode("utf-8"))["tick"], 1)
+
+            code, ctype, _ = dispatch_request("GET", "/", state)
+            self.assertEqual(code, 200)
+            self.assertIn("text/html", ctype)
+        finally:
+            state["ledger"].close()
+
 
 if __name__ == "__main__":
     unittest.main()
