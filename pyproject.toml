@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "the-pit"
+version = "0.1.0"
+description = "Adversarial, evolutionary B2B deal-flow syndicate."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+the-pit = "the_pit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
