@@ -102,8 +102,19 @@ _ROUND_RE = re.compile(r"(?i)\b(pre-seed|seed|series [a-f])\b")
 _AMOUNT_RE = re.compile(r"[$\u20ac\u00a3]\s?[\d.,]+\s?(?:[MBK]\b|million|billion)?", re.I)
 
 
+_DESCRIPTORS = {"startup", "company", "firm", "unicorn", "maker", "scaleup", "scale-up", "vendor", "giant", "based"}
+
+
 def _clean_company(raw: str) -> str | None:
     name = raw.strip(" ,:-\u2013\u2014'\"")
+    words = name.split()
+    # "Warsaw-Based Viktor" / "AI startup Viktor" -> "Viktor"
+    for i in range(len(words) - 1, -1, -1):
+        w = words[i].lower()
+        if w in _DESCRIPTORS or w.endswith("-based"):
+            words = words[i + 1 :]
+            break
+    name = " ".join(words).strip(" ,:-\u2013\u2014'\"")
     if not name or name.split()[0].lower() in _STOP_FIRST:
         return None
     return name

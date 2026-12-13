@@ -241,10 +241,10 @@ def _page(title: str, body: str, refresh_to: str = "") -> str:
     )
 
 
-def render_message(message: str, back_url: str, ok: bool) -> str:
+def render_message(message: str, back_url: str, ok: bool, back_label: str = "Back to the lead board") -> str:
     body = (
         f'<h1>{"Done" if ok else "That did not work"}</h1><p class="sub">{html.escape(message)}</p>'
-        f'<p><a style="color:var(--accent)" href="{html.escape(back_url)}">Back to the lead board</a></p>'
+        f'<p><a style="color:var(--accent)" href="{html.escape(back_url)}">{html.escape(back_label)}</a></p>'
     )
     return _page("The Pit | Lead board", body, refresh_to=back_url if ok else "")
 

@@ -176,6 +176,7 @@ class PitLedger:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(card_id) DO UPDATE SET
                 cosigner_ids_json=excluded.cosigner_ids_json,
+                signal_ids_json=excluded.signal_ids_json,
                 stakes_json=excluded.stakes_json,
                 status=excluded.status,
                 claimed_by_buyer=excluded.claimed_by_buyer

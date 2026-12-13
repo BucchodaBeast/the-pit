@@ -26,8 +26,9 @@ class ModelResponse:
 class ModelRouter:
     """Routes reasoning calls across Groq, Nvidia Nemotron, and Anthropic."""
 
-    def __init__(self, dry_run: bool = False, timeout: float = 20.0) -> None:
+    def __init__(self, dry_run: bool = False, timeout: float = 20.0, cost_scale: float = 1.0) -> None:
         self.dry_run = dry_run
+        self.cost_scale = cost_scale  # <1 softens metabolism when payouts are slow (real mode)
         self.timeout = timeout
 
     def call(
@@ -39,7 +40,7 @@ class ModelRouter:
     ) -> ModelResponse:
         """Burn agent credits for compute and invoke the agent's model tier."""
         tier = agent.model_tier if agent.model_tier in MODEL_COSTS else "groq"
-        cost = MODEL_COSTS[tier]
+        cost = round(MODEL_COSTS[tier] * self.cost_scale, 4)
         if agent.credits < cost:
             raise ValueError(
                 f"Agent {agent.name} ({agent.credits:.2f} cr) cannot afford {tier} ({cost} cr)"

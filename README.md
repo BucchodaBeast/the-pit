@@ -42,3 +42,24 @@ python -m unittest discover -s tests -v
 ## Docs
 
 * [BLUEPRINT.md](BLUEPRINT.md) — Full economic math, multi-model metabolism, recruiting signal stacks, two-stage settlement, and bounty-hunter anti-cartel rules.
+
+---
+
+## Real signals and the buyer lead board (no API keys needed)
+
+```bash
+# local
+$env:PYTHONPATH = "src"; $env:PIT_BUYER_TOKEN = "pick-a-long-random-value"
+python -m the_pit.cli serve --real
+# then open http://localhost:8000/leads?token=pick-a-long-random-value
+```
+
+* `--real` swaps the made-up companies for real public signals: 11 hand-verified seed leads (`signals/seed_leads.py`),
+  Google News RSS headlines (funding, senior hires, senior departures) and, if you give it a `--watchlist`,
+  Greenhouse / Lever / Ashby job boards. None of it needs an API key. Keys (`--live`) only upgrade the thesis and outreach text.
+* In real mode agents never exaggerate, nothing is invented, and settlement only happens when a buyer acts.
+* Buyer routes: `/leads` (browse, claim, report outcome), `/export.csv`, `/export.json` (`?scope=open|claimed|all`).
+  In real mode they stay closed until `PIT_BUYER_TOKEN` is set.
+* Render: Start Command `the-pit serve --real`, and add `PIT_BUYER_TOKEN` in the Environment tab.
+* Watchlist format: see `watchlist.example.json`. Entries need `company` plus either `ats` + `slug`, or a `careers_url` to auto-detect.
+* Free-tier Render has an ephemeral disk, so claims and credits reset on redeploy until you move the ledger to Postgres.

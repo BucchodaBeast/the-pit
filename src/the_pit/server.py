@@ -33,7 +33,7 @@ def create_app_state(
     signals to real public feeds and needs no keys at all.
     """
     ledger = PitLedger(db_path)
-    router = ModelRouter(dry_run=not live)
+    router = ModelRouter(dry_run=not live, cost_scale=0.1 if real else 1.0)
     engine = PitEngine(ledger=ledger, router=router, seed=seed, real_mode=real)
     engine.seed_population()
     feed = None
@@ -116,7 +116,7 @@ def _buyer_route(method: str, path: str, query: dict[str, list[str]], body: byte
     token = (query.get("token") or form.get("token") or [""])[0]
     allowed, message = buyer.check_access(state, token)
     if not allowed:
-        return 403, "text/html; charset=utf-8", buyer.render_message(message, "/", ok=False).encode("utf-8")
+        return 403, "text/html; charset=utf-8", buyer.render_message(message, "/", ok=False, back_label="Back to the dashboard").encode("utf-8")
 
     back = "/leads?view=claimed" + (f"&token={quote(token)}" if token else "")
     if path == "/claim":

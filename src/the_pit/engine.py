@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import random
+import re
+import time
 import uuid
 from dataclasses import dataclass
 
@@ -20,6 +22,11 @@ from the_pit.policy import (
 )
 from the_pit.router import ModelRouter
 from the_pit.signals.public_feeds import generate_synthetic_recruiting_signals
+
+
+def _norm_company(name: str) -> str:
+    """Case- and punctuation-insensitive key used to stack signals per company."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 @dataclass
@@ -48,6 +55,7 @@ class PitEngine:
         real_mode: bool = False,
     ) -> None:
         self.real_mode = real_mode
+        self._last_upkeep_ts: float | None = None
         self.ledger = ledger
         self.router = router
         self.config = config or EconomyConfig()
@@ -129,8 +137,16 @@ class PitEngine:
 
     def _apply_upkeep(self, agents: list[Agent]) -> int:
         deaths = 0
+        cost = self.config.upkeep_per_tick
+        if self.real_mode:
+            # Real mode: upkeep_per_tick is charged per DAY, scaled by wall-clock time,
+            # so a 60-second ticker does not starve agents while buyers are slow to respond.
+            now = time.time()
+            elapsed = 0.0 if self._last_upkeep_ts is None else now - self._last_upkeep_ts
+            self._last_upkeep_ts = now
+            cost = self.config.upkeep_per_tick * min(elapsed / 86400.0, 1.0)
         for agent in agents:
-            agent.credits = round(agent.credits - self.config.upkeep_per_tick, 2)
+            agent.credits = round(agent.credits - cost, 2)
             if agent.credits <= 0:
                 agent.credits = 0.0
                 agent.alive = False
@@ -155,11 +171,23 @@ class PitEngine:
         closers = [a for a in agents if a.role == "closer" and a.alive]
         created = 0
         taken: set[str] = set()
+        open_by_company: dict[str, PitCard] = {}
         if self.real_mode:
-            taken = {sid for c in self.ledger.load_cards() for sid in c.signal_ids}
+            all_cards = self.ledger.load_cards()
+            taken = {sid for c in all_cards for sid in c.signal_ids}
+            open_by_company = {
+                _norm_company(c.company): c for c in all_cards if c.status == "open" and not c.is_fabricated
+            }
 
         for sig in signals:
             if sig.signal_id in taken:
+                continue
+            existing = open_by_company.get(_norm_company(sig.company)) if self.real_mode else None
+            if existing is not None:
+                # Same company, new evidence: stack it on the open card instead of a duplicate lead.
+                existing.signal_ids.append(sig.signal_id)
+                self.ledger.save_card(existing)
+                taken.add(sig.signal_id)
                 continue
             strength = clamp(0.4 + 0.1 * sig.role_count + (0.2 if sig.verified_objective else -0.25))
             bidders = [
@@ -175,6 +203,9 @@ class PitEngine:
                 system_prompt="You are a ruthless B2B recruiting scout.",
             )
             stake = compute_stake_amount(scout, strength)
+            if self.real_mode:
+                # Real settlement is slow, so no single lead may lock more than 5% of a wallet.
+                stake = round(min(stake, max(1.0, scout.credits * 0.05)), 2)
             if stake <= 0 or scout.credits < stake:
                 continue
 
@@ -199,6 +230,8 @@ class PitEngine:
                     )
                     thesis = strat_resp.text
                     strat_stake = compute_stake_amount(strat, strength)
+                    if self.real_mode:
+                        strat_stake = round(min(strat_stake, max(1.0, strat.credits * 0.05)), 2)
                     if strat_stake > 0 and strat.credits >= strat_stake:
                         strat.credits = round(strat.credits - strat_stake, 2)
                         stakes_map[strat.agent_id] = strat_stake
@@ -207,7 +240,7 @@ class PitEngine:
                             iou_id=f"iou-{uuid.uuid4().hex[:8]}",
                             debtor_id=scout.agent_id,
                             creditor_id=strat.agent_id,
-                            amount=round(MODEL_COSTS[strat.model_tier] * 1.25, 2),
+                            amount=round(MODEL_COSTS[strat.model_tier] * 1.25 * self.router.cost_scale, 2),
                             reason=f"cosign:{sig.company}",
                             created_tick=self.tick_num,
                         )
@@ -239,6 +272,8 @@ class PitEngine:
             )
             self.ledger.save_card(card)
             taken.add(sig.signal_id)
+            if self.real_mode:
+                open_by_company[_norm_company(card.company)] = card
             self.ledger.log_event(
                 self.tick_num,
                 "card_created",

@@ -1,0 +1,5 @@
+[
+  {"company": "Example Co (Greenhouse)", "ats": "greenhouse", "slug": "examplecompany"},
+  {"company": "Example Co (Lever)", "ats": "lever", "slug": "examplecompany"},
+  {"company": "Example Co (auto-detect)", "careers_url": "https://example.com/careers"}
+]
